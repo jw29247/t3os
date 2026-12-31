@@ -30,12 +30,12 @@ fi
 last=
 for ((i = 0; i < 540; i++)); do
   ready && break
-  now=$(ssh -o ConnectTimeout=5 "$box" 'journalctl -u t3os-firstboot -o cat --no-pager 2>/dev/null | grep "^t3os: " | tail -n 1' 2>/dev/null || true)
+  now=$(ssh -o ConnectTimeout=5 "$box" 'sudo journalctl -u t3os-firstboot -o cat --no-pager 2>/dev/null | grep "^t3os: " | tail -n 1' 2>/dev/null || true)
   [[ -z $now || $now == "$last" ]] || echo "$(date +%H:%M:%S) $now"
   last=${now:-$last}
   sleep 10
 done
-ready || { echo "create.sh: first boot is not done after 90 minutes. See: limactl shell $name journalctl -u t3os-firstboot" >&2; exit 1; }
+ready || { echo "create.sh: first boot is not done after 90 minutes. See: limactl shell $name sudo journalctl -u t3os-firstboot" >&2; exit 1; }
 "$here/stick/desktop.sh" "$box"
 ssh "$box" 'sudo bash .t3os-src/mac/install.sh notes >/dev/null && rm -rf ~/.t3os-src'
 echo "ready: limactl shell $name"

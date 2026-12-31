@@ -48,7 +48,7 @@ T3OS_LOCK_PASSWORD=0
 S
 mkdir -p /var/lib/t3os
 printf '{"time":"%s","kind":"install","version":"%s","stage":"alpha","commit":"%s","modified":true,"build":"mac-vm"}\n' \
-  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$here/VERSION")" "$commit" >/var/lib/t3os/history.jsonl
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(sed -n 's/^version=//p' "$here/VERSION")" "$commit" >/var/lib/t3os/history.jsonl
 echo "$user ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/90-t3os
 chmod 440 /etc/sudoers.d/90-t3os
 notes
