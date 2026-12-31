@@ -296,6 +296,27 @@ class SpaceDaemonTests(unittest.TestCase):
         self.mocks["subprocess"].run.return_value = mock.Mock(stdout="", returncode=0)
         self.mocks["subprocess"].TimeoutExpired = subprocess.TimeoutExpired
         self.addCleanup(mocks.stop)
+        self.shortage, space.shortage = space.shortage, lambda screens: ""
+
+    def test_a_full_pc_closes_a_waiting_screen_and_then_refuses(self):
+        spaces = self.space.Spaces()
+        first = spaces.create("Claude")
+        self.space.shortage = lambda screens: "no memory" if screens else ""
+        with self.assertRaisesRegex(RuntimeError, "full: no memory.*headless"):
+            spaces.create("Codex")
+        self.assertEqual(set(spaces.live), {first})
+        wait = spaces.waiting[first] = mock.Mock()
+        wait.set.side_effect = lambda: (spaces.waiting.clear(), spaces.destroy(first))
+        second = spaces.create("Codex")
+        self.assertEqual(set(spaces.live), {second})
+
+    def test_the_number_of_screens_follows_the_memory(self):
+        for total, free, screens, full in ((8000, 5000, 7, False), (8000, 5000, 8, True), (8000, 500, 1, True),
+                                           (2000, 1500, 1, False), (2000, 1500, 2, True), (900, 800, 0, False)):
+            text = f"MemTotal: {total * 1024} kB\nMemAvailable: {free * 1024} kB\n"
+            with self.subTest(total=total, screens=screens), \
+                    mock.patch("builtins.open", mock.mock_open(read_data=text)):
+                self.assertEqual(bool(self.shortage(screens)), full)
 
     def only(self, numbers: int) -> None:
         """Leaves this many screen numbers. The real screens of the PC that runs the test do not count."""

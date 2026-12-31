@@ -187,9 +187,10 @@ the same spaces at the start of each line. Then run
 **The disk gets full.** Agents keep large files in `~/.cache`, and nothing deletes
 them. `ssh t3os 'du -sh ~/.cache/* | sort -h | tail'` shows the largest folders.
 
-**The memory gets full.** T3 Code limits its agents, but the kernel can still stop T3
-Code itself. To protect it, run `ssh t3os t3 service protect --yes` and then
-`ssh t3os t3 service restart`.
+**The memory gets full.** The PC gets slower, and then ends the job that needs the most. SSH and
+T3 Code go on. An agent that asks for one more screen than the memory allows gets an answer that
+says so. `ssh t3os oomctl` shows what is watched, and `ssh t3os journalctl -u systemd-oomd` what
+was ended. An 8 GB PC has room for about 8 screens.
 
 **No agent can open a screen.** This closes the open agent screens and starts the
 service again:

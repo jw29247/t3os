@@ -168,6 +168,8 @@ t3code() {
   # could connect directly. With --lan, private networks and the tailnet reach it, and
   # each device needs a pairing code.
   as_user 't3 up --lan --yes'
+  # The kernel must stop an agent before it stops T3 Code. The restart after setup applies this.
+  as_user 't3 service protect --yes' || echo "t3os: T3 Code has no memory protection. Run: t3 service protect"
 }
 
 # Two steps install packages, and Playwright runs plain `apt-get update` and `apt-get

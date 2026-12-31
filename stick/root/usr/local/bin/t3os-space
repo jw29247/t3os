@@ -54,6 +54,9 @@ HOME = os.path.expanduser("~")
 MAX = 40
 KEEP = 30 * 60  # seconds that a screen waits for its session to come back
 KEEP_MAX = 3  # screens that can wait at once. Each one can hold a browser
+# Without memory, the app ends and not its screen.
+LAST_TO_DIE = ("--property=OOMScoreAdjust=-500", "--property=ManagedOOMPreference=omit")
+SCREEN_MB = 500  # what a screen with a browser needs, measured with real websites
 
 
 def display(n: int) -> str:
@@ -80,6 +83,20 @@ def forwards() -> dict:
     if json.loads(tailscale("status", "--json", "--peers=false"))["BackendState"] != "Running":
         raise ConnectionError
     return (json.loads(tailscale("serve", "status", "--json")) or {}).get("TCP") or {}
+
+
+def shortage(screens: int) -> str:
+    """Why the PC cannot take one more screen, or "". One too many slows all others, so that
+    clicks and letters get lost."""
+    with open("/proc/meminfo") as f:
+        mem = {name: int(rest.split()[0]) // 1024 for name, _, rest in (line.partition(":") for line in f)}
+    # t3os.slice has half of the RAM for all screens.
+    most = max(1, mem["MemTotal"] // 2 // SCREEN_MB)
+    if screens >= most:
+        return f"it has memory for {most} screens, and {screens} are open"
+    if mem["MemAvailable"] < max(400, mem["MemTotal"] // 12):
+        return f"it has only {mem['MemAvailable']} MB of free memory"
+    return ""
 
 
 def in_space(n: int, *argv: str, cwd: str | None = None, unit: str | None = None,
@@ -342,6 +359,7 @@ class Spaces:
         self.waiting: dict[int, threading.Event] = {}  # n -> ends the wait. The oldest is first
 
     def create(self, label: str, key: str = "") -> int:
+        self.make_room()
         with self.lock:
             n = next((n for n in self.free if not taken(n)), None)
             if n is None:
@@ -355,6 +373,21 @@ class Spaces:
             raise
         self.changed.set()
         return n
+
+    def make_room(self) -> None:
+        """Closes screens that wait for their session until one more fits. Raises if none is left."""
+        for _ in range(50):
+            with self.lock:
+                why = shortage(len(self.live))
+                if not why:
+                    return
+                oldest = next(iter(self.waiting.values()), None)
+            if not oldest:
+                break
+            oldest.set()
+            time.sleep(0.2)
+        raise RuntimeError(f"this PC is full: {why}. Work without a screen (headless Chrome), or try again in "
+                           "10 minutes. Do not close the screens of other agents")
 
     def start(self, n: int, key: str) -> None:
         """Starts the X server and the desktop of screen n."""
@@ -373,7 +406,7 @@ class Spaces:
                  "-PasswordFile", f"{HOME}/.config/t3os/vncpasswd", "-AlwaysShared",
                  "-AcceptSetDesktopSize=0",  # a viewer must not change the size under the agent
                  "-desktop", f"{os.uname().nodename} space {n}",
-                 *(["-rendernode", gpu[0]] if gpu else []), options=(f"--unit={x_unit}",))
+                 *(["-rendernode", gpu[0]] if gpu else []), options=(f"--unit={x_unit}", *LAST_TO_DIE))
         for _ in range(100):
             if os.path.exists(x_socket(n)):
                 break
@@ -381,7 +414,7 @@ class Spaces:
         threading.Thread(target=keep_awake, args=(port(n),), daemon=True).start()
         # systemd stops units in the reverse order. Without this, the X server can go first, and
         # then these two fail.
-        after_x = (f"--property=After={x_unit}",)
+        after_x = (f"--property=After={x_unit}", *LAST_TO_DIE)
         in_space(n, "openbox", "--config-file", "/etc/xdg/t3os/openbox-rc.xml", options=after_x)
         in_space(n, "/usr/local/lib/t3os/panel", "agent", options=after_x)
         if re.fullmatch(r"[A-Za-z0-9-]{1,64}", key):

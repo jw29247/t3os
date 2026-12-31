@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes a t3os VM on a Mac with Apple silicon, and waits until it is ready.
 #   mac/create.sh [name]       default: t3os. CPUS, MEMORY and DISK (in GiB) change the size.
+#                              Without them, the VM gets half of the Mac's RAM and most of its cores.
 # Run it again to continue after a failure. It never deletes a VM.
 set -euo pipefail
 name=${1:-t3os}
@@ -9,7 +10,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 command -v limactl >/dev/null || { echo "create.sh: run 'brew install lima' first" >&2; exit 1; }
 export LIMA_HOME=${LIMA_HOME:-$HOME/.lima}
 if [[ ! -d $LIMA_HOME/$name ]]; then
-  limactl create --tty=false --name="$name" --cpus="${CPUS:-6}" --memory="${MEMORY:-8}" --disk="${DISK:-80}" "$here/mac/t3os.yaml"
+  : "${MEMORY:=$(($(sysctl -n hw.memsize) / 2147483648))}" "${CPUS:=$(($(sysctl -n hw.ncpu) * 6 / 10))}"
+  limactl create --tty=false --name="$name" --cpus="$CPUS" --memory="$MEMORY" --disk="${DISK:-80}" "$here/mac/t3os.yaml"
 fi
 limactl start --tty=false "$name"
 

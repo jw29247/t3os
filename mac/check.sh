@@ -12,7 +12,10 @@ fi
 for text in '. /usr/local/lib/t3os/storage.sh' 'step storage ' 'step name ' '"$kernel_package"'; do
   grep -qF -- "$text" stick/root/usr/local/sbin/t3os-firstboot || { echo "check.sh: t3os-firstboot lost: $text" >&2; exit 1; }
 done
+# The newest Python, because the tests of the agent screens skip a Mac's own 3.9.
+py=python3
+for v in 3.13 3.14 3.15; do ! command -v "python$v" >/dev/null || py=python$v; done
 # A process for each file, four at a time, like CI. One failure fails the check.
-printf '%s\n' tests/test_*.py | sed 's|^tests/||' | xargs -P 4 -n 1 python3 -m unittest discover tests -p
+printf '%s\n' tests/test_*.py | sed 's|^tests/||' | xargs -P 4 -n 1 "$py" -m unittest discover tests -p
 tests/private-check.sh
 echo "check.sh: ok"
