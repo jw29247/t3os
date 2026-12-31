@@ -1,0 +1,20 @@
+# The Lima VM for t3os on a Mac with Apple silicon. mac/create.sh uses it.
+minimumLimaVersion: 2.0.0
+base: template:_images/ubuntu-26.04
+vmType: vz
+arch: aarch64
+cpus: 6
+memory: 8GiB
+disk: 80GiB
+# Agents have full control inside the VM, so it sees none of the Mac's files.
+mounts: []
+containerd: {system: false, user: false}
+user: {uid: 1000, home: "/home/{{.User}}"}
+# An address that the Mac can open directly.
+networks:
+- vzNAT: true
+# Lima copies every open port to the Mac by default. Only T3 Code gets one, and not its usual
+# 3773, which T3 Code on the Mac can have.
+portForwards:
+- {guestPort: 3773, guestIP: 0.0.0.0, hostPort: 13773}
+- {guestPortRange: [1, 65535], guestIP: 0.0.0.0, guestIPMustBeZero: false, ignore: true}
