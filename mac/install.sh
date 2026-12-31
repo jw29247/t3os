@@ -11,6 +11,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 notes() {
   # Upstream releases are for PCs. This VM gets them through the fork.
   sed -i 's|/usr/local/bin/t3os update --notice|true|' /etc/claude-code/managed-settings.json /etc/codex/hooks.json
+  # A PC's graphics driver can load late, so the screens wait 30 seconds for it. A VM has none.
+  sed -i 's/seq 60)/seq 1)/' /etc/systemd/user/t3os-display.service
   grep -q '^## This box is a VM on a Mac' /etc/t3os/AGENTS.md || cat "$here/mac/AGENTS-vm.md" >>/etc/t3os/AGENTS.md
 }
 if [[ $1 == notes ]]; then
